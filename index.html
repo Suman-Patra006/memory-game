@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Memory Game</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: #1e1e2f;
+    color: white;
+    margin: 0;
+    padding: 20px;
+}
+
+h1 { margin-bottom: 5px; }
+
+.stats {
+    margin-bottom: 10px;
+}
+
+input {
+    padding: 5px;
+    margin-bottom: 10px;
+}
+
+.game {
+    display: grid;
+    grid-template-columns: repeat(4, 100px);
+    gap: 10px;
+}
+
+.card {
+    width: 100px;
+    height: 100px;
+    perspective: 1000px;
+    cursor: pointer;
+}
+
+.card-inner {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.5s;
+}
+
+.card.flip .card-inner {
+    transform: rotateY(180deg);
+}
+
+.card-front, .card-back {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    border-radius: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    font-size: 2rem;
+    backface-visibility: hidden;
+}
+
+.card-front { background: #444; }
+.card-back {
+    background: #00adb5;
+    transform: rotateY(180deg);
+}
+
+.leaderboard {
+    margin-top: 20px;
+    background: #2a2a40;
+    padding: 10px;
+    border-radius: 10px;
+    width: 260px;
+}
+
+button {
+    margin-top: 10px;
+    padding: 6px 12px;
+    cursor: pointer;
+}
+</style>
+</head>
+<body>
+
+<h1>🧠 Memory Game</h1>
+
+<input type="text" id="playerName" placeholder="Enter your name">
+
+<div class="stats">
+    Attempts: <span id="attempts">0</span> |
+    Time: <span id="timer">0</span>s
+</div>
+
+<div class="game" id="game"></div>
+
+<div class="leaderboard">
+    <h3>🏆 Leaderboard</h3>
+    <ol id="scores"></ol>
+</div>
+
+<button onclick="restartGame()">Restart</button>
+
+<script>
+const emojis = ['🍎','🍌','🍇','🍉','🍒','🍍','🥝','🍓'];
+
+let cards, firstCard, secondCard, lock, matches, attempts;
+let timer = 0;
+let timerInterval = null;
+let started = false;
+
+const game = document.getElementById('game');
+const attemptsDisplay = document.getElementById('attempts');
+const timerDisplay = document.getElementById('timer');
+const scoresList = document.getElementById('scores');
+const playerInput = document.getElementById('playerName');
+
+function initGame() {
+    game.innerHTML = '';
+    cards = [...emojis, ...emojis].sort(() => 0.5 - Math.random());
+
+    firstCard = null;
+    secondCard = null;
+    lock = false;
+    matches = 0;
+    attempts = 0;
+    timer = 0;
+    started = false;
+
+    clearInterval(timerInterval);
+
+    attemptsDisplay.textContent = attempts;
+    timerDisplay.textContent = timer;
+
+    cards.forEach(emoji => {
+        const card = document.createElement('div');
+        card.classList.add('card');
+
+        card.innerHTML = `
+            <div class="card-inner">
+                <div class="card-front"></div>
+                <div class="card-back">${emoji}</div>
+            </div>
+        `;
+
+        card.addEventListener('click', () => handleClick(card));
+        game.appendChild(card);
+    });
+}
+
+function startTimer() {
+    timerInterval = setInterval(() => {
+        timer++;
+        timerDisplay.textContent = timer;
+    }, 1000);
+}
+
+function handleClick(card) {
+    if (lock || card.classList.contains('flip')) return;
+
+    if (!started) {
+        started = true;
+        startTimer();
+    }
+
+    card.classList.add('flip');
+
+    if (!firstCard) {
+        firstCard = card;
+    } else {
+        secondCard = card;
+        lock = true;
+        attempts++;
+        attemptsDisplay.textContent = attempts;
+
+        const a = firstCard.querySelector('.card-back').textContent;
+        const b = secondCard.querySelector('.card-back').textContent;
+
+        if (a === b) {
+            matches++;
+            resetTurn();
+
+            if (matches === emojis.length) {
+                clearInterval(timerInterval);
+                saveScore();
+                setTimeout(() => {
+                    alert(`You Win! 🎉\nAttempts: ${attempts}\nTime: ${timer}s`);
+                }, 300);
+                renderScores();
+            }
+        } else {
+            setTimeout(() => {
+                firstCard.classList.remove('flip');
+                secondCard.classList.remove('flip');
+                resetTurn();
+            }, 800);
+        }
+    }
+}
+
+function resetTurn() {
+    [firstCard, secondCard, lock] = [null, null, false];
+}
+
+function saveScore() {
+    const name = playerInput.value || "Player";
+
+    let scores = JSON.parse(localStorage.getItem('memoryScores')) || [];
+
+    scores.push({
+        name: name,
+        attempts: attempts,
+        time: timer
+    });
+
+    scores.sort((a, b) => {
+        if (a.attempts !== b.attempts) return a.attempts - b.attempts;
+        return a.time - b.time;
+    });
+
+    scores = scores.slice(0, 5);
+    localStorage.setItem('memoryScores', JSON.stringify(scores));
+}
+
+function renderScores() {
+    const scores = JSON.parse(localStorage.getItem('memoryScores')) || [];
+
+    scoresList.innerHTML = scores.map(s =>
+        `<li>${s.name} - ${s.attempts} tries - ${s.time}s</li>`
+    ).join('');
+}
+
+function restartGame() {
+    initGame();
+}
+
+initGame();
+renderScores();
+</script>
+
+</body>
+</html>
